@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AI Tools Workshop – 4th October</title>
 <style>
-:root{color-scheme:dark;--bg:#050103;--card:rgba(14,4,7,.58);--ink:#f6eaea;--muted:#b79c9f;--line:#3d1a21;--field:#1b0a0e;--accent:#ff4b4b;--accent-ink:#1a0202;--ok:#3fbf7f}
+:root{color-scheme:dark;--bg:#02030a;--card:rgba(6,8,22,.58);--ink:#f3f1ec;--muted:#a9a8b8;--line:#2a2e52;--field:#0d1128;--accent:#ffb454;--accent-ink:#1a0f00;--ok:#5fd4a0}
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%}
 body{background:var(--bg);color:var(--ink);font-family:"Segoe UI",system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;padding:24px;min-height:100vh}
 #web{position:fixed;inset:0;width:100%;height:100%;z-index:0}
 #fps{position:fixed;right:12px;bottom:10px;z-index:2;font-size:.75rem;color:var(--muted);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:3px 8px;font-variant-numeric:tabular-nums}
-main{position:relative;z-index:1;width:100%;max-width:580px;background:var(--card);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);transition:opacity .25s;border:1px solid var(--line);border-radius:14px;padding:32px;box-shadow:0 0 0 1px rgba(255,60,60,.28),0 0 70px rgba(200,0,20,.28),0 30px 80px rgba(0,0,0,.7)}
-h1{font-family:Georgia,"Times New Roman",serif;font-weight:700;font-size:2.1rem;line-height:1.15;margin:0 0 8px;letter-spacing:.02em;color:#ffb3b3;text-shadow:0 0 22px rgba(255,30,30,.55)}
+main{position:relative;z-index:1;width:100%;max-width:580px;background:var(--card);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);transition:opacity .25s;border:1px solid var(--line);border-radius:14px;padding:32px;box-shadow:0 0 0 1px rgba(255,180,84,.22),0 0 70px rgba(90,90,255,.2),0 30px 80px rgba(0,0,0,.7)}
+h1{font-family:"Palatino Linotype",Palatino,Georgia,serif;font-weight:700;font-size:2.15rem;line-height:1.15;margin:0 0 8px;letter-spacing:.015em;color:#ffdca6;text-shadow:0 0 26px rgba(255,160,60,.45)}
 .sub{color:var(--muted);margin:0 0 22px}
 dl{margin:0;border-top:1px solid var(--line)}
 .row{display:flex;align-items:center;gap:16px;padding:12px 0;border-bottom:1px solid var(--line)}
@@ -56,7 +56,7 @@ body.peek main{opacity:0;pointer-events:none}
   <p class="sub" id="when"></p>
 
   <dl>
-    <div class="row"><dt><label for="topic">Topic</label></dt><dd><select id="topic"><option>AI Tools Workshop by be10X</option><option>AI Tools Workshop for Students by be10X</option><option>AI Tools Workshop for Business Owners by be10X</option><option>AI Tools Workshop for Finance Professionals by be10X</option><option>AI Tools Workshop for Tech Professionals by be10X</option><option>Build Side Income Using AI by be10X</option><option>AI Tools Workshop for Educators by be10X</option><option>Claude Powered AI Tools &amp; Side Income Workshop by be10X</option><option>UNLOCKING CLAUDE : Advanced AI Tools Session by be10X</option><option>AI-Powered Productivity Masterclass for Students by be10X</option></select></dd></div>
+    <div class="row"><dt><label for="topic">Topic</label></dt><dd><select id="topic"><option>AI Tools Workshop by be10X</option><option>AI Tools Workshop for Students by be10X</option><option>AI Tools Workshop for Business Owners by be10X</option><option>AI Tools Workshop for Finance Professionals by be10X</option><option>AI Tools Workshop for Techies by be10X</option><option>Build Side Income Using AI by be10X</option><option>AI Tools Workshop for Educator by be10X</option><option>Claude Powered AI Tools &amp; Side Income Workshop by be10X</option><option>UNLOCKING CLAUDE : Advanced AI Tools Session by be10X</option><option>AI-Powered Productivity Masterclass for Students by be10X</option><option>AI Masterclass for Marketing &amp; Creative Professionals by be10X</option></select></dd></div>
     <div class="row"><dt><label for="date">Date</label></dt><dd><input id="date" type="date" value="2026-10-04"></dd></div>
     <div class="row"><dt><label for="time">Time</label></dt><dd class="half"><input id="time" type="time" value="11:00" aria-label="Time"><input id="dur" type="number" min="15" step="15" value="180" aria-label="Duration in minutes" title="Duration in minutes"></dd></div>
     <div class="row"><dt><label for="link">Joining link</label></dt><dd><input id="link" type="url" placeholder="Leave empty for Online Workshop" value="https://zoom.us/webinar/register/WN_Gmczt7n0SM6UBhEwtlSsMA"></dd></div>
@@ -77,173 +77,153 @@ body.peek main{opacity:0;pointer-events:none}
   </div>
 </main>
 <script>
-/* Crab Pulsar canvas engine: a stylised real-time 3D model of the Crab Pulsar (PSR B0531+21).
-   Filament nebula, synchrotron plasma, equatorial torus, polar jets, wind-shock rings and two
-   lighthouse beams that flash when they sweep past the camera. Fixed 60 updates/sec. */
+/* Black hole canvas engine: a stylised real-time 3D accretion disk with true point-lens
+   gravitational lensing (far side of the disk bends over and under the hole), Doppler
+   beaming, polar jets, lensed star field and stars torn apart as they fall in.
+   Fixed 60 updates/sec via requestAnimationFrame. */
 (function(){
   var c=document.getElementById('web'),x=c.getContext('2d',{alpha:false}),fpsEl=document.getElementById('fps');
-  var W,H,D=1,t=0,step=0,bgc,vig,cx,cy,RP,pulse=0,env=0,prevP=0,rings=[];
-  var PH=.0042,RPs=1,eyes=[],M=new Float32Array(9),o=[0,0,0,0];
-  var TILT=.8,ALPHA=Math.PI/2-TILT,DC=4,TAU=6.283185307;
+  var W,H,D=1,t=0,step=0,cx,cy,S,bgc,vig,paused=false,flare=0;
+  var E=1.25,RH=.85,TAU=6.283185307;
+  var cT=Math.cos(-.32),sT=Math.sin(-.32),cR=1,sR=0;
   var mouse={x:.5,y:.5,tx:.5,ty:.5,on:false};
   var STEP=1000/60,last=performance.now(),acc=0,frames=0,fpsT=last;
-  var paused=false;
+  var oX=0,oY=0,oZ=0,ax=0,ay=0,bx2=0,by2=0,mu1=1,mu2=0;
   function rnd(a,b){return a+Math.random()*(b-a);}
-  function ss(a,b,v){var q=(v-a)/(b-a);q=q<0?0:q>1?1:q;return q*q*(3-2*q);}
-  /* ---- tiny 3x3 matrix helpers ---- */
-  function ry(a){var q=Math.cos(a),s=Math.sin(a);return [q,0,s,0,1,0,-s,0,q];}
-  function rx(a){var q=Math.cos(a),s=Math.sin(a);return [1,0,0,0,q,-s,0,s,q];}
-  function mm(A,B){var R=new Array(9),i,j;for(i=0;i<3;i++)for(j=0;j<3;j++)R[i*3+j]=A[i*3]*B[j]+A[i*3+1]*B[3+j]+A[i*3+2]*B[6+j];return R;}
-  function build(){
-    var m=ry(t*.00012);m=mm(rx(TILT),m);m=mm(ry((mouse.x-.5)*.6),m);m=mm(rx((mouse.y-.5)*.4),m);
-    for(var i=0;i<9;i++)M[i]=m[i];
+  function gauss(){return Math.random()+Math.random()+Math.random()-1.5;}
+  function tf(px,py,pz){
+    var y1=py*cT-pz*sT,z1=py*sT+pz*cT;
+    oX=px*cR-y1*sR;oY=px*sR+y1*cR;oZ=z1;
   }
-  function pr(a,b,d){
-    var X=M[0]*a+M[1]*b+M[2]*d,Y=M[3]*a+M[4]*b+M[5]*d,Z=M[6]*a+M[7]*b+M[8]*d,sc=DC/(DC+Z);
-    o[0]=cx+X*sc*RPs;o[1]=cy-Y*sc*RPs;o[2]=Z;o[3]=sc;
+  function lens(X,Y){
+    var b=Math.sqrt(X*X+Y*Y);if(b<1e-4)b=1e-4;
+    var rt=Math.sqrt(b*b+4*E*E),t1=(b+rt)*.5,t2=(rt-b)*.5,dx=X/b,dy=Y/b,u=b/E;
+    ax=dx*t1;ay=dy*t1;bx2=-dx*t2;by2=-dy*t2;
+    mu1=(u*u+2)/(2*u*Math.sqrt(u*u+4))+.5;mu2=Math.max(0,mu1-1);
   }
-  /* ---- object data (built once) ---- */
-  var RAD=[1,.78,.7],DN=1500,dx=new Float32Array(DN),dy=new Float32Array(DN),dz=new Float32Array(DN),dc=new Uint8Array(DN);
+  /* ---- accretion disk ---- */
+  var DN=3600,pr=new Float32Array(DN),pth=new Float32Array(DN),pyv=new Float32Array(DN),pw=new Float32Array(DN),pb=new Uint8Array(DN),psz=new Float32Array(DN);
   (function(){for(var i=0;i<DN;i++){
-    var d=Math.pow(Math.random(),.7),zz=rnd(-1,1),an=rnd(0,TAU),rr=Math.sqrt(1-zz*zz);
-    dx[i]=rr*Math.cos(an)*d*RAD[0];dy[i]=zz*d*RAD[1];dz[i]=rr*Math.sin(an)*d*RAD[2];dc[i]=d<.45?0:d<.8?1:2;}})();
-  var FN=46,FL=26,fx=new Float32Array(FN*FL),fy=new Float32Array(FN*FL),fz=new Float32Array(FN*FL),fcol=new Uint8Array(FN);
-  (function(){for(var k=0;k<FN;k++){
-    var r0=rnd(.55,1),zz=rnd(-1,1),an=rnd(0,TAU),rr=Math.sqrt(1-zz*zz);
-    var px=rr*Math.cos(an)*r0*RAD[0],py=zz*r0*RAD[1],pz=rr*Math.sin(an)*r0*RAD[2];
-    var vx=rnd(-1,1),vy=rnd(-1,1),vz=rnd(-1,1),l=Math.sqrt(vx*vx+vy*vy+vz*vz)||1;vx/=l;vy/=l;vz/=l;
-    fcol[k]=k%3===0?1:0;
-    for(var j=0;j<FL;j++){
-      var i=k*FL+j;fx[i]=px;fy[i]=py;fz[i]=pz;
-      px+=vx*.05;py+=vy*.05;pz+=vz*.05;
-      vx+=rnd(-.5,.5);vy+=rnd(-.5,.5);vz+=rnd(-.5,.5);l=Math.sqrt(vx*vx+vy*vy+vz*vz)||1;vx/=l;vy/=l;vz/=l;
-      var e=Math.sqrt(px*px/(RAD[0]*RAD[0])+py*py/(RAD[1]*RAD[1])+pz*pz/(RAD[2]*RAD[2]))||1,f=.15*(r0/e)+.85;px*=f;py*=f;pz*=f;
-    }}})();
-  var TN=420,tth=new Float32Array(TN),trr=new Float32Array(TN),tyy=new Float32Array(TN),tsp=new Float32Array(TN);
-  (function(){for(var i=0;i<TN;i++){tth[i]=rnd(0,TAU);trr[i]=.3+(Math.random()+Math.random()+Math.random()-1.5)*.1;tyy[i]=(Math.random()+Math.random()-1)*.04;tsp[i]=.006/(trr[i]+.2)*rnd(.8,1.2);}})();
-  var JN=360,js=new Float32Array(JN),ja=new Float32Array(JN),jq=new Float32Array(JN),jg=new Float32Array(JN),jv=new Float32Array(JN);
-  (function(){for(var i=0;i<JN;i++){js[i]=Math.random();ja[i]=rnd(0,TAU);jq[i]=rnd(.5,1.2);jg[i]=i%2?1:-1;jv[i]=rnd(.005,.011);}})();
-  /* ---- static backdrop ---- */
+    var r=1.8+4.7*Math.pow(Math.random(),1.5);pr[i]=r;pth[i]=rnd(0,TAU);pyv[i]=gauss()*.035*r;
+    pw[i]=.0165*Math.pow(r/1.8,-1.5)*rnd(.95,1.05);pb[i]=r<2.6?0:r<3.8?1:r<5.2?2:3;psz[i]=1.2+1.7*Math.pow(Math.random(),3);}})();
+  var BASE=[[255,244,215],[255,205,120],[255,150,60],[215,85,40]],COL=[],ALP=[.45,.75,1];
+  (function(){for(var b=0;b<4;b++)for(var k=0;k<3;k++){
+    var r=BASE[b][0],g=BASE[b][1],bl=BASE[b][2];
+    if(k===2){r+=(190-r)*.35;g+=(220-g)*.35;bl+=(255-bl)*.35;}
+    if(k===0){r+=(170-r)*.3;g+=(40-g)*.3;bl+=(20-bl)*.3;}
+    COL.push('rgba('+(r|0)+','+(g|0)+','+(bl|0)+','+ALP[k]+')');}})();
+  /* ---- polar jets ---- */
+  var JN=260,js=new Float32Array(JN),ja=new Float32Array(JN),jg=new Float32Array(JN),jv=new Float32Array(JN);
+  (function(){for(var i=0;i<JN;i++){js[i]=Math.random();ja[i]=rnd(0,TAU);jg[i]=i%2?1:-1;jv[i]=rnd(.003,.007);}})();
+  /* ---- stars + comets ---- */
+  var ST=[],comets=[];
+  function newStar(){return {x:Math.random()*W,y:Math.random()*H,z:rnd(.3,1),c:Math.random()<.25?1:0,b:Math.random()<.2?1:0};}
   function mkBg(){
     bgc=document.createElement('canvas');bgc.width=W;bgc.height=H;var g=bgc.getContext('2d');
-    var gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#050103');gr.addColorStop(1,'#14040a');g.fillStyle=gr;g.fillRect(0,0,W,H);
-    for(var i=0,n=Math.min(380,Math.round(W*H/4500));i<n;i++){
-      var b=Math.random(),warm=Math.random()<.15;
-      g.fillStyle=warm?'rgba(255,215,170,'+(.25+b*.6).toFixed(2)+')':'rgba(255,205,205,'+(.2+b*.65).toFixed(2)+')';
-      var sz=Math.random()<.1?2:1;g.fillRect(Math.random()*W,Math.random()*H,sz,sz);
-    }
+    var gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#02030a');gr.addColorStop(1,'#080b1f');g.fillStyle=gr;g.fillRect(0,0,W,H);
+    var m=Math.max(W,H);
+    g.globalCompositeOperation='lighter';
+    var b1=g.createRadialGradient(W*.15,H*.85,0,W*.15,H*.85,m*.5);b1.addColorStop(0,'rgba(90,50,170,.16)');b1.addColorStop(1,'rgba(90,50,170,0)');g.fillStyle=b1;g.fillRect(0,0,W,H);
+    var b2=g.createRadialGradient(W*.5,H*.1,0,W*.5,H*.1,m*.45);b2.addColorStop(0,'rgba(30,80,170,.12)');b2.addColorStop(1,'rgba(30,80,170,0)');g.fillStyle=b2;g.fillRect(0,0,W,H);
     vig=document.createElement('canvas');vig.width=Math.max(2,W>>1);vig.height=Math.max(2,H>>1);
-    var v=vig.getContext('2d'),w=vig.width,h=vig.height,r=Math.sqrt(w*w+h*h)/2,vg=v.createRadialGradient(w/2,h/2,Math.min(w,h)*.25,w/2,h/2,r);
-    vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.92)');v.fillStyle=vg;v.fillRect(0,0,w,h);
+    var v=vig.getContext('2d'),w=vig.width,h=vig.height,r=Math.sqrt(w*w+h*h)/2,vg=v.createRadialGradient(w/2,h/2,Math.min(w,h)*.3,w/2,h/2,r);
+    vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.75)');v.fillStyle=vg;v.fillRect(0,0,w,h);
   }
   function size(){
     D=Math.min(window.devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
     c.width=Math.round(W*D);c.height=Math.round(H*D);x.setTransform(D,0,0,D,0,0);
-    if(W<720){cx=W*.5;cy=H*.3;RP=W*.95;}else{cx=W*.64;cy=H*.5;RP=Math.min(W*.62,H*1.05)*.9;}
+    if(W<720){cx=W*.5;cy=H*.28;S=W*.085;}else{cx=W*.74;cy=H*.5;S=Math.min(W,H)*.1;}
+    ST=[];for(var i=0,n=Math.min(700,Math.round(W*H/2600));i<n;i++)ST.push(newStar());
     mkBg();
   }
   /* ---- simulation ---- */
-  function bzAt(p){return M[6]*(Math.sin(ALPHA)*Math.cos(p))+M[7]*Math.cos(ALPHA)+M[8]*(Math.sin(ALPHA)*Math.sin(p));}
   function update(){
     t+=STEP;step++;
     mouse.x+=(mouse.tx-mouse.x)*.05;mouse.y+=(mouse.ty-mouse.y)*.05;
-    build();
-    var ph=t*PH;
-    pulse=ss(.9,.997,Math.abs(bzAt(ph)));
-    env=Math.max(pulse,.6*ss(.9,.997,Math.abs(bzAt(ph-.6))),env*.94);
-    RPs=RP*(1+.03*Math.sin(t*.0006)+.05*env);
-    if(step%400===0)eyes.push({x:rnd(.08,.92)*W,y:rnd(.15,.85)*H,l:0,m:150});
-    for(var e=eyes.length-1;e>=0;e--){if(++eyes[e].l>eyes[e].m)eyes.splice(e,1);}
-    if(pulse>.6&&prevP<=.6)rings.push({r:.05,a:.9});
-    prevP=pulse;
+    var phi=-(.1+mouse.y*.45)+.05*Math.sin(t*.0003),rl=(mouse.x-.5)*.35;
+    cT=Math.cos(phi);sT=Math.sin(phi);cR=Math.cos(rl);sR=Math.sin(rl);
     var i;
-    for(i=0;i<TN;i++)tth[i]+=tsp[i];
-    for(i=0;i<JN;i++){js[i]+=jv[i]*(1+env*1.5);if(js[i]>1){js[i]=0;ja[i]=rnd(0,TAU);}}
-    for(i=rings.length-1;i>=0;i--){var g=rings[i];g.r+=.013;g.a*=.985;if(g.a<.03)rings.splice(i,1);}
+    for(i=0;i<DN;i++)pth[i]+=pw[i];
+    for(i=0;i<JN;i++){js[i]+=jv[i];if(js[i]>1){js[i]=0;ja[i]=rnd(0,TAU);}}
+    for(i=0;i<ST.length;i++){var s=ST[i];s.x-=.1*s.z;if(s.x<-5)s.x+=W+10;}
+    if(step%420===0&&comets.length<2)comets.push({r:rnd(8,9.5),th:rnd(0,TAU),y:rnd(-.4,.4),h:[]});
+    for(i=comets.length-1;i>=0;i--){
+      var cm=comets[i];
+      cm.r-=.01+.03/(cm.r*cm.r);cm.th+=.012+.18/(cm.r*cm.r+1);cm.y*=.998;
+      cm.h.push(cm.r*Math.cos(cm.th),cm.y,cm.r*Math.sin(cm.th));if(cm.h.length>126)cm.h.splice(0,3);
+      if(cm.r<.95){flare=1;comets.splice(i,1);}
+    }
+    flare*=.965;
   }
   function paths(n){var a=[];for(var i=0;i<n;i++)a.push(new Path2D());return a;}
   function render(){
-    var i,j,k;
+    var i,k,n;
     x.globalCompositeOperation='source-over';x.globalAlpha=1;
     x.drawImage(bgc,0,0);
-    x.save();x.translate((Math.random()-.5)*env*10,(Math.random()-.5)*env*10);
+    /* lensed star field */
+    var sp=paths(4),spb=paths(4);
+    for(i=0;i<ST.length;i++){
+      var st=ST[i],X=(st.x-cx)/S,Y=-(st.y-cy)/S,bk=st.c*2+st.b,sz=st.b?2:1;
+      lens(X,Y);
+      sp[bk].rect(cx+ax*S,cy-ay*S,sz,sz);
+      if(mu2>.02)spb[bk].rect(cx+bx2*S,cy-by2*S,1,1);
+    }
     x.globalCompositeOperation='lighter';
-    for(i=0;i<4;i++){var fxp=W*(.5+.5*Math.sin(t*.00017+i*1.9)),fyp=H*(.5+.45*Math.cos(t*.00013+i*2.7)),fr=Math.max(W,H)*.5,fg=x.createRadialGradient(fxp,fyp,0,fxp,fyp,fr);fg.addColorStop(0,'rgba(110,5,15,.13)');fg.addColorStop(1,'rgba(110,5,15,0)');x.fillStyle=fg;x.fillRect(fxp-fr,fyp-fr,fr*2,fr*2);}
-    /* soft nebula glow */
-    var g1=x.createRadialGradient(cx,cy,0,cx,cy,RP*1.25);
-    g1.addColorStop(0,'rgba(200,20,30,'+(.24+.22*env).toFixed(3)+')');g1.addColorStop(.5,'rgba(120,10,20,.12)');g1.addColorStop(1,'rgba(120,10,20,0)');
-    x.fillStyle=g1;x.fillRect(cx-RP*1.4,cy-RP*1.4,RP*2.8,RP*2.8);
-    /* synchrotron plasma + dust cloud */
-    var DC3=['255,175,155','255,70,40','190,10,25'],db=paths(6);
+    var SC=['rgba(205,222,255,.45)','rgba(205,222,255,1)','rgba(255,224,190,.45)','rgba(255,224,190,1)'];
+    for(k=0;k<4;k++){x.fillStyle=SC[k];x.fill(sp[k]);x.fillStyle=SC[k].replace(/[\d.]+\)$/,'.25)');x.fill(spb[k]);}
+    /* soft glow behind the disk */
+    var gl=x.createRadialGradient(cx,cy,S*.8,cx,cy,S*6.5);
+    gl.addColorStop(0,'rgba(255,170,70,'+(.2+.25*flare).toFixed(3)+')');gl.addColorStop(1,'rgba(255,120,40,0)');
+    x.fillStyle=gl;x.fillRect(cx-S*7,cy-S*7,S*14,S*14);
+    /* disk + jets: far side is lensed over/under the hole */
+    var bp=paths(12),fp=paths(12),jb=paths(2),jf=paths(2);
     for(i=0;i<DN;i++){
-      pr(dx[i],dy[i],dz[i]);var sz=1.5+1.8*o[3],near=o[2]<0?1:0;
-      db[dc[i]*2+near].rect(o[0],o[1],sz,sz);
+      var th=pth[i];
+      tf(pr[i]*Math.cos(th),pyv[i],pr[i]*Math.sin(th));
+      var d=-Math.cos(th)*cT,cls=d>.35?2:d<-.35?0:1,bu=pb[i]*3+cls,s0=psz[i];
+      if(oZ>0){
+        lens(oX,oY);var m1=Math.sqrt(mu1);if(m1>2.6)m1=2.6;var q=s0*m1;
+        bp[bu].rect(cx+ax*S,cy-ay*S,q,q);
+        if(mu2>.03){var q2=s0*Math.sqrt(mu2)*.9;if(q2>.7)bp[bu].rect(cx+bx2*S,cy-by2*S,q2,q2);}
+      }else fp[bu].rect(cx+oX*S,cy-oY*S,s0,s0);
     }
-    for(k=0;k<3;k++)for(j=0;j<2;j++){x.fillStyle='rgba('+DC3[k]+','+(j?.9:.45)+')';x.fill(db[k*2+j]);}
-    /* filament strands (Halpha-style), lit up by each pulse */
-    var fb=paths(4),fa=.45+.4*env,sx=new Array(FL),sy=new Array(FL);
-    for(k=0;k<FN;k++){
-      var zs=0;
-      for(j=0;j<FL;j++){
-        var q=k*FL+j;
-        pr(fx[q]+Math.sin(t*.0008+j*.7+k)*.01,fy[q]+Math.cos(t*.0007+j*.5+k*2)*.01,fz[q]);
-        sx[j]=o[0];sy[j]=o[1];zs+=o[2];
-      }
-      var p=fb[fcol[k]*2+(zs/FL<0?1:0)];p.moveTo(sx[0],sy[0]);
-      for(j=1;j<FL;j++)p.lineTo(sx[j],sy[j]);
-    }
-    x.lineWidth=1.6;x.lineJoin='round';
-    var FC=['235,25,35','150,5,20'];
-    for(k=0;k<2;k++)for(j=0;j<2;j++){x.strokeStyle='rgba('+FC[k]+','+(fa*(j?1:.45)).toFixed(3)+')';x.stroke(fb[k*2+j]);}
-    /* equatorial torus */
-    var tb=paths(2);
-    for(i=0;i<TN;i++){pr(trr[i]*Math.cos(tth[i]),tyy[i],trr[i]*Math.sin(tth[i]));var s2=1.8+2*o[3];tb[o[2]<0?1:0].rect(o[0],o[1],s2,s2);}
-    x.fillStyle='rgba(255,150,130,.4)';x.fill(tb[0]);x.fillStyle='rgba(255,205,190,.9)';x.fill(tb[1]);
-    /* polar jets */
-    var jb=paths(2);
     for(i=0;i<JN;i++){
-      var s=js[i],rj=.02+s*.1*jq[i],aa=ja[i]+s*6;
-      pr(rj*Math.cos(aa),jg[i]*s*1.15,rj*Math.sin(aa));var s3=1.4+2*o[3]*(1-s*.6);jb[s<.5?1:0].rect(o[0],o[1],s3,s3);
+      var s=js[i],ss=s*5.5,rj=.04+.1*ss,aj=ja[i]+ss*5;
+      tf(rj*Math.cos(aj),jg[i]*(.6+ss),rj*Math.sin(aj));
+      var jb2=s<.4?1:0,sj=1.6-s;
+      if(oZ>0){lens(oX,oY);jb[jb2].rect(cx+ax*S,cy-ay*S,sj,sj);}else jf[jb2].rect(cx+oX*S,cy-oY*S,sj,sj);
     }
-    x.fillStyle='rgba(255,90,70,.35)';x.fill(jb[0]);x.fillStyle='rgba(255,170,150,.85)';x.fill(jb[1]);
-    /* wind-shock rings */
-    x.lineWidth=1.6;
-    for(i=0;i<rings.length;i++){
-      var rg=rings[i];x.strokeStyle='rgba(255,70,60,'+rg.a.toFixed(3)+')';x.beginPath();
-      for(j=0;j<=48;j++){var ang=j/48*TAU;pr(rg.r*Math.cos(ang),0,rg.r*Math.sin(ang));if(j)x.lineTo(o[0],o[1]);else x.moveTo(o[0],o[1]);}
-      x.stroke();
-    }
-    /* lighthouse beams */
-    var ph=t*PH,bx=Math.sin(ALPHA)*Math.cos(ph),by=Math.cos(ALPHA),bzz=Math.sin(ALPHA)*Math.sin(ph);
-    for(k=-1;k<=1;k+=2){
-      pr(bx*1.9*k,by*1.9*k,bzz*1.9*k);var ex2=o[0],ey2=o[1];
-      var bg=x.createLinearGradient(cx,cy,ex2,ey2);
-      bg.addColorStop(0,'rgba(255,205,195,'+(.55+.4*pulse).toFixed(3)+')');bg.addColorStop(1,'rgba(220,20,30,0)');
-      x.strokeStyle=bg;x.lineCap='round';
-      x.lineWidth=14+22*pulse;x.globalAlpha=.1;x.beginPath();x.moveTo(cx,cy);x.lineTo(ex2,ey2);x.stroke();
-      x.lineWidth=6+8*pulse;x.globalAlpha=.2;x.stroke();
-      x.lineWidth=1.8+2*pulse;x.globalAlpha=.9;x.stroke();
-    }
-    x.globalAlpha=1;
-    /* pulsar core + flash */
-    var cr=60+170*env,cg=x.createRadialGradient(cx,cy,0,cx,cy,cr);
-    cg.addColorStop(0,'rgba(255,238,228,'+(.8+.2*env).toFixed(3)+')');cg.addColorStop(.18,'rgba(255,70,60,'+(.5+.3*env).toFixed(3)+')');cg.addColorStop(1,'rgba(160,0,20,0)');
-    x.fillStyle=cg;x.fillRect(cx-cr,cy-cr,cr*2,cr*2);
-    x.fillStyle='#fff';x.beginPath();x.arc(cx,cy,3+5*env,0,TAU);x.fill();
-    if(env>.12){
-      var L=50+280*env;x.lineWidth=1.5;x.strokeStyle='rgba(255,190,180,'+(env*.8).toFixed(3)+')';x.beginPath();
-      x.moveTo(cx-L,cy);x.lineTo(cx+L,cy);x.moveTo(cx,cy-L);x.lineTo(cx,cy+L);
-      x.moveTo(cx-L*.4,cy-L*.4);x.lineTo(cx+L*.4,cy+L*.4);x.moveTo(cx-L*.4,cy+L*.4);x.lineTo(cx+L*.4,cy-L*.4);x.stroke();
-      x.fillStyle='rgba(255,30,30,'+(.06*env).toFixed(3)+')';x.fillRect(0,0,W,H);
+    for(k=0;k<12;k++){x.fillStyle=COL[k];x.fill(bp[k]);}
+    x.fillStyle='rgba(140,190,255,.4)';x.fill(jb[0]);x.fillStyle='rgba(200,225,255,.9)';x.fill(jb[1]);
+    /* event horizon shadow, edge glow and photon ring */
+    x.globalCompositeOperation='source-over';
+    x.fillStyle='#000';x.beginPath();x.arc(cx,cy,RH*S,0,TAU);x.fill();
+    x.globalCompositeOperation='lighter';
+    var eg=x.createRadialGradient(cx,cy,RH*S,cx,cy,S*1.9);
+    eg.addColorStop(0,'rgba(255,190,100,'+(.35+.3*flare).toFixed(3)+')');eg.addColorStop(1,'rgba(255,150,60,0)');
+    x.fillStyle=eg;x.beginPath();x.arc(cx,cy,S*1.9,0,TAU);x.fill();
+    x.strokeStyle='rgba(255,236,200,'+(.5+.4*flare).toFixed(3)+')';x.lineWidth=1.6;x.beginPath();x.arc(cx,cy,E*S*1.005,0,TAU);x.stroke();
+    x.strokeStyle='rgba(255,190,110,.12)';x.lineWidth=7;x.beginPath();x.arc(cx,cy,E*S*1.005,0,TAU);x.stroke();
+    /* near side of the disk and jet pass in front of the hole */
+    for(k=0;k<12;k++){x.fillStyle=COL[k];x.fill(fp[k]);}
+    x.fillStyle='rgba(140,190,255,.4)';x.fill(jf[0]);x.fillStyle='rgba(200,225,255,.9)';x.fill(jf[1]);
+    /* stars torn apart as they fall in */
+    x.lineCap='round';
+    for(i=0;i<comets.length;i++){
+      var cm=comets[i],L=cm.h.length/3,px0=0,py0=0,has=false;
+      for(k=0;k<L;k++){
+        tf(cm.h[k*3],cm.h[k*3+1],cm.h[k*3+2]);var X2,Y2;
+        if(oZ>0){lens(oX,oY);X2=cx+ax*S;Y2=cy-ay*S;}else{X2=cx+oX*S;Y2=cy-oY*S;}
+        if(has){var f=k/L;x.strokeStyle='rgba(190,215,255,'+(f*.9).toFixed(3)+')';x.lineWidth=.8+3.2*f;x.beginPath();x.moveTo(px0,py0);x.lineTo(X2,Y2);x.stroke();}
+        px0=X2;py0=Y2;has=true;
+      }
+      var hg=x.createRadialGradient(px0,py0,0,px0,py0,14);hg.addColorStop(0,'rgba(235,245,255,.9)');hg.addColorStop(1,'rgba(150,190,255,0)');
+      x.fillStyle=hg;x.fillRect(px0-14,py0-14,28,28);
     }
     x.globalCompositeOperation='source-over';
-    x.restore();
-    for(i=0;i<eyes.length;i++){var ey=eyes[i],ea=Math.sin(ey.l/ey.m*3.1416)*((ey.l%70)>62?0:1);if(ea<=.02)continue;
-      var eg=x.createRadialGradient(ey.x,ey.y,0,ey.x,ey.y,26);eg.addColorStop(0,'rgba(255,30,30,'+(ea*.35).toFixed(3)+')');eg.addColorStop(1,'rgba(255,30,30,0)');x.fillStyle=eg;x.fillRect(ey.x-26,ey.y-26,52,52);
-      x.fillStyle='rgba(255,50,40,'+(ea*.95).toFixed(3)+')';x.beginPath();x.ellipse(ey.x-9,ey.y,3.2,1.5,0,0,TAU);x.ellipse(ey.x+9,ey.y,3.2,1.5,0,0,TAU);x.fill();}
     x.drawImage(vig,0,0,W,H);
-    x.fillStyle='rgba(215,150,155,.6)';x.font='12px "Segoe UI",system-ui,sans-serif';
-    x.fillText(W<520?'PSR B0531+21 \u00b7 it is still pulsing':'Crab Pulsar (PSR B0531+21) \u00b7 stylised 3D model \u00b7 it is still pulsing',16,H-14);
+    x.fillStyle='rgba(200,198,215,.6)';x.font='12px "Segoe UI",system-ui,sans-serif';
+    x.fillText(W<520?'Black hole \u00b7 gravitational lensing':'Black hole \u00b7 stylised 3D model with gravitational lensing \u00b7 move your mouse to tilt the view',16,H-14);
   }
   function frame(now){
     requestAnimationFrame(frame);
@@ -260,9 +240,9 @@ body.peek main{opacity:0;pointer-events:none}
   document.getElementById('peek').addEventListener('click',function(){
     var on=document.body.classList.toggle('peek');this.textContent=on?'Show panel':'Hide panel';
   });
-  var pb=document.getElementById('pauseBtn');
-  pb.addEventListener('click',function(){
-    paused=!paused;pb.textContent=paused?'Play':'Pause';
+  var pbtn=document.getElementById('pauseBtn');
+  pbtn.addEventListener('click',function(){
+    paused=!paused;pbtn.textContent=paused?'Play':'Pause';
     if(paused)fpsEl.textContent='Paused';else{last=performance.now();acc=0;}
   });
   size();
@@ -271,19 +251,20 @@ body.peek main{opacity:0;pointer-events:none}
 </script>
 <script>
 (function(){
-  var ids=['topic','date','time','dur','link','wid','desc'],el={},KEY='webinar-fields-v5';
+  var ids=['topic','date','time','dur','link','wid','desc'],el={},KEY='webinar-fields-v6';
   ids.forEach(function(i){el[i]=document.getElementById(i);});
   var DETAILS={
 "AI Tools Workshop by be10X":["Create presentations using AI in under 5 min","Analyze data using AI in under 30 min","Code and Debug using AI in under 10 min"],
-"AI Tools Workshop for Students by be10X":["Use AI tools to study smarter and save time.","Learn prompting, research, presentations, and content creation.","Learn how AI skills can help you prepare for high-paying jobs."],
-"AI Tools Workshop for Business Owners by be10X":["AI tools to automate and streamline business operations","Using AI for marketing, sales, and customer engagement","Practical AI strategies to improve productivity and business growth"],
-"AI Tools Workshop for Finance Professionals by be10X":["Use AI to automate financial analysis, reporting, and repetitive tasks.","Improve forecasting, data insights, and financial decision-making.","This is a practical hands-on session."],
-"AI Tools Workshop for Tech Professionals by be10X":["Use AI to automate coding, testing, and repetitive tasks.","Enhance technical skills with practical AI use cases.","Speed up debugging, research, and problem-solving."],
+"AI Tools Workshop for Students by be10X":["Master powerful AI tools to improve your academic productivity.", "Create assignments, presentations, projects and research faster with AI.", "Build practical AI skills to stand out in your future career.", "Explore freelancing and side-income opportunities using AI tools."],
+"AI Tools Workshop for Business Owners by be10X":["Master powerful AI tools to run and scale your business more efficiently.", "Automate marketing, customer support, and daily operations with AI.", "Build practical AI skills to make faster, data-backed business decisions.", "Cut costs, save time, and stay ahead of competitors using AI tools."],
+"AI Tools Workshop for Finance Professionals by be10X":["Master powerful AI tools to simplify financial analysis and reporting.", "Automate spreadsheets, create financial reports and analyze data faster.", "Boost productivity with AI-powered research and financial workflows.", "Explore freelancing and side-income opportunities using AI tools."],
+"AI Tools Workshop for Techies by be10X":["Master powerful AI tools to accelerate coding and development workflows.", "Build applications, automate technical tasks and solve complex problems faster.", "Boost productivity with AI-powered coding, debugging and project development.", "Explore freelancing and side-income opportunities using AI skills."],
 "Build Side Income Using AI by be10X":["Explore side-income opportunities using AI skills.","Learn practical AI tools to earn through freelancing and projects.","Automate side-income tasks to save time and work smarter.","This is a practical hands-on session."],
-"AI Tools Workshop for Educators by be10X":["Use AI to simplify lesson planning, research, and content creation.","Improve teaching productivity and create engaging learning experiences.","This is a practical hands-on session."],
-"Claude Powered AI Tools & Side Income Workshop by be10X":["Explore side-income opportunities using Claude","Create content and digital assets with Claude","Build practical AI skills to increase earnings","Automate side-income tasks and workflows with Claude"],
+"AI Tools Workshop for Educator by be10X":["Master AI tools to simplify lesson planning and teaching tasks.", "Create engaging presentations, study materials and assessments faster with AI.", "Boost productivity with AI-powered teaching and content creation.", "Explore freelancing and side-income opportunities using AI skills."],
+"Claude Powered AI Tools & Side Income Workshop by be10X":["Learn to use the latest AI tools for everyday tasks.", "Build projects, create content and solve problems with AI.", "Simplify studies, technical work and business operations.", "Turn your AI skills into additional income opportunities."],
 "UNLOCKING CLAUDE : Advanced AI Tools Session by be10X":["Master Claude for work & career growth","No prior technical or ai knowledge required","Automate repetitive tasks & save hours every week","Create content, analyse data & solve complex tasks with AI"],
-"AI-Powered Productivity Masterclass for Students by be10X":["DISCOVER THE RIGHT CAREER PATH WITH AI-POWERED GUIDANCE","DISCOVER YOUR STRENGTHS & CAREER POTENTIAL","CREATE A SMART CAREER ROADMAP WITH AI TOOLS","NO PRIOR TECHNICAL OR AI KNOWLEDGE REQUIRED"]};
+"AI-Powered Productivity Masterclass for Students by be10X":["DISCOVER THE RIGHT CAREER PATH WITH AI-POWERED GUIDANCE","DISCOVER YOUR STRENGTHS & CAREER POTENTIAL","CREATE A SMART CAREER ROADMAP WITH AI TOOLS","NO PRIOR TECHNICAL OR AI KNOWLEDGE REQUIRED"],
+"AI Masterclass for Marketing & Creative Professionals by be10X":["Master AI tools for design, content creation, and marketing.", "Create videos, graphics, ads, and social media content faster.", "Automate creative tasks and marketing workflows with AI.", "Explore freelancing and side-income opportunities using AI."]};
   function fillDetails(){var b=DETAILS[el.topic.value]||[];el.desc.value=b.map(function(x){return '\u2022 '+x;}).join('\n');}
   
   try{var saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved)ids.forEach(function(i){if(saved[i]!=null)el[i].value=saved[i];});}catch(e){}
