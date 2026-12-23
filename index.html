@@ -77,154 +77,225 @@ body.peek main{opacity:0;pointer-events:none}
   </div>
 </main>
 <script>
-/* Black hole canvas engine: a stylised real-time 3D accretion disk with true point-lens
-   gravitational lensing (far side of the disk bends over and under the hole), Doppler
-   beaming, polar jets, lensed star field and stars torn apart as they fall in.
-   Fixed 60 updates/sec via requestAnimationFrame. */
+/* Realistic black hole: per-pixel Schwarzschild ray tracing (light bending solved from the
+   orbit equation u'' = -u + 1.5u^2), thin accretion disk seen up to three times through the
+   lens (over the top, under the bottom, photon ring), relativistic Doppler beaming and
+   gravitational redshift, differentially rotating turbulent plasma, and a lensed star field.
+   The expensive geometry is traced once; every frame is shaded at 60 updates/sec. */
 (function(){
   var c=document.getElementById('web'),x=c.getContext('2d',{alpha:false}),fpsEl=document.getElementById('fps');
-  var W,H,D=1,t=0,step=0,cx,cy,S,bgc,vig,paused=false,flare=0;
-  var E=1.25,RH=.85,TAU=6.283185307;
-  var cT=Math.cos(-.32),sT=Math.sin(-.32),cR=1,sR=0;
-  var mouse={x:.5,y:.5,tx:.5,ty:.5,on:false};
+  var W,H,D=1,t=0,paused=false;
+  var R0=30,RIN=3,ROUT=13,ROT=-1,TAU=6.283185307,INV2PI=1/TAU,PI=Math.PI;
+  var TH0=82*PI/180,cosT0=Math.cos(TH0),sinT0=Math.sin(TH0);
+  var A0=sinT0,A1=cosT0,A2=0,RX=0,RY=0,RZ=-1,UX=-cosT0,UY=sinT0,UZ=0;
+  var mouse={x:.5,y:.5,tx:.5,ty:.5};
   var STEP=1000/60,last=performance.now(),acc=0,frames=0,fpsT=last;
-  var oX=0,oY=0,oZ=0,ax=0,ay=0,bx2=0,by2=0,mu1=1,mu2=0;
+  var scaleRes=1,rtSum=0,rtN=0,adapts=0;
   function rnd(a,b){return a+Math.random()*(b-a);}
-  function gauss(){return Math.random()+Math.random()+Math.random()-1.5;}
-  function tf(px,py,pz){
-    var y1=py*cT-pz*sT,z1=py*sT+pz*cT;
-    oX=px*cR-y1*sR;oY=px*sR+y1*cR;oZ=z1;
+  function ss(a,b,v){var q=(v-a)/(b-a);q=q<0?0:q>1?1:q;return q*q*(3-2*q);}
+  /* ---- 3D value noise (seamless on cylinders / spheres) ---- */
+  function hsh(i,j,k,sd){var h=(Math.imul(i,374761393)+Math.imul(j,668265263)+Math.imul(k,1103515245)+Math.imul(sd,1274126177))|0;h=Math.imul(h^(h>>>13),1274126177);h^=h>>>16;return (h>>>0)/4294967296;}
+  function lp(a,b,q){return a+(b-a)*q;}
+  function n3(px,py,pz,sd){
+    var xi=Math.floor(px),yi=Math.floor(py),zi=Math.floor(pz),xf=px-xi,yf=py-yi,zf=pz-zi;
+    xf=xf*xf*(3-2*xf);yf=yf*yf*(3-2*yf);zf=zf*zf*(3-2*zf);
+    var a=lp(hsh(xi,yi,zi,sd),hsh(xi+1,yi,zi,sd),xf),b=lp(hsh(xi,yi+1,zi,sd),hsh(xi+1,yi+1,zi,sd),xf),
+        c2=lp(hsh(xi,yi,zi+1,sd),hsh(xi+1,yi,zi+1,sd),xf),d=lp(hsh(xi,yi+1,zi+1,sd),hsh(xi+1,yi+1,zi+1,sd),xf);
+    return lp(lp(a,b,yf),lp(c2,d,yf),zf);
   }
-  function lens(X,Y){
-    var b=Math.sqrt(X*X+Y*Y);if(b<1e-4)b=1e-4;
-    var rt=Math.sqrt(b*b+4*E*E),t1=(b+rt)*.5,t2=(rt-b)*.5,dx=X/b,dy=Y/b,u=b/E;
-    ax=dx*t1;ay=dy*t1;bx2=-dx*t2;by2=-dy*t2;
-    mu1=(u*u+2)/(2*u*Math.sqrt(u*u+4))+.5;mu2=Math.max(0,mu1-1);
+  function fbm(px,py,pz,sd,o,g){var v=0,a=.5,sum=0;for(var i=0;i<o;i++){v+=a*n3(px,py,pz,sd+i);sum+=a;px*=2.03;py*=2.03;pz*=2.03;a*=g;}return v/sum;}
+  /* ---- plasma texture: angle x log-radius, turbulent and streaky ---- */
+  var TA=1024,TAM=1023,TR=256,TEX=new Float32Array(TA*TR);
+  (function(){for(var r=0;r<TR;r++)for(var a=0;a<TA;a++){
+    var an=a/TA*TAU,ca=Math.cos(an),sa=Math.sin(an);
+    var n=.6*fbm(ca*2.4+9,sa*2.4,r*.075,3,4,.55)+.4*fbm(ca*6.5,sa*6.5+4,r*.2+3,11,3,.55);
+    TEX[r*TA+a]=ss(.3,.76,n);}})();
+  /* ---- black body colour table (T 1000..13000 K), normalised chromaticity ---- */
+  var CR=new Float32Array(256),CG=new Float32Array(256),CB=new Float32Array(256);
+  (function(){for(var i=0;i<256;i++){
+    var T=(1000+i/255*12000)/100,r,g,b;
+    r=T<=66?255:329.698727446*Math.pow(T-60,-.1332047592);
+    g=T<=66?99.4708025861*Math.log(T)-161.1195681661:288.1221695283*Math.pow(T-60,-.0755148492);
+    b=T>=66?255:(T<=19?0:138.5177312231*Math.log(T-10)-305.0447927307);
+    r=Math.min(255,Math.max(0,r));g=Math.min(255,Math.max(0,g));b=Math.min(255,Math.max(0,b));
+    var m=Math.max(r,g,b)||1;CR[i]=r/m;CG[i]=g/m;CB[i]=b/m;}})();
+  /* ---- tone map ---- */
+  var TMS=500,TM=new Uint8Array(4096);
+  (function(){for(var i=0;i<4096;i++){var v=1-Math.exp(-1.5*i/TMS);TM[i]=Math.round(255*Math.pow(v,.82));}})();
+  /* ---- deep-space backdrop (faint galactic band), equirectangular ---- */
+  var SW=256,SH=128,SKR=new Float32Array(SW*SH),SKG=new Float32Array(SW*SH),SKB=new Float32Array(SW*SH);
+  (function(){
+    var nx=.35,ny=.9,nz=.25,nl=Math.sqrt(nx*nx+ny*ny+nz*nz);nx/=nl;ny/=nl;nz/=nl;
+    for(var j=0;j<SH;j++){var lat=(.5-(j+.5)/SH)*PI,cl=Math.cos(lat),sl=Math.sin(lat);
+      for(var i=0;i<SW;i++){
+        var lon=(i+.5)/SW*TAU,px=cl*Math.cos(lon),py=sl,pz=cl*Math.sin(lon),k=j*SW+i;
+        var pn=px*nx+py*ny+pz*nz,band=Math.exp(-(pn*pn)/.05);
+        var dust=fbm(px*3+2,py*3,pz*3,21,4,.55),n=band*(.25+.9*dust)+.04*dust;
+        SKR[k]=.003+n*.06;SKG[k]=.004+n*.05;SKB[k]=.009+n*.10;}}
+  })();
+  /* ---- geodesic table: ray bending depends only on the screen angle ---- */
+  var NJ=1600,DPSI=.02,PSITAB=11,NM=Math.ceil(PSITAB/DPSI)+1,PSICAP=16,ESC=1/300;
+  var thj,psif,U,Wd,THC,THMAX;
+  function integrate(j){
+    var th=thj[j],b=R0*Math.sin(th)/Math.sqrt(1-1/R0),u=1/R0,w=Math.sqrt(Math.max(0,1/(b*b)-u*u+u*u*u)),psi=0,m=0,base=j*NM,state=0,pf=PSICAP,h=DPSI;
+    U[base]=u;Wd[base]=w;
+    while(true){
+      if(state===0){
+        var k1u=w,k1w=-u+1.5*u*u,u2=u+.5*h*k1u,w2=w+.5*h*k1w,k2u=w2,k2w=-u2+1.5*u2*u2,
+            u3=u+.5*h*k2u,w3=w+.5*h*k2w,k3u=w3,k3w=-u3+1.5*u3*u3,u4=u+h*k3u,w4=w+h*k3w,k4u=w4,k4w=-u4+1.5*u4*u4;
+        u+=h/6*(k1u+2*k2u+2*k3u+k4u);w+=h/6*(k1w+2*k2w+2*k3w+k4w);
+        if(u>=1){state=1;pf=-1;}else if(u<ESC&&w<0){state=2;pf=psi+h+Math.atan2(u,-w);}
+      }
+      psi+=h;m++;
+      if(m<NM){U[base+m]=state===0?u:(state===1?2:0);Wd[base+m]=state===0?w:0;}
+      if(m>=NM-1&&(state!==0||psi>=PSICAP))break;
+    }
+    psif[j]=pf;
   }
-  /* ---- accretion disk ---- */
-  var DN=3600,pr=new Float32Array(DN),pth=new Float32Array(DN),pyv=new Float32Array(DN),pw=new Float32Array(DN),pb=new Uint8Array(DN),psz=new Float32Array(DN);
-  (function(){for(var i=0;i<DN;i++){
-    var r=1.8+4.7*Math.pow(Math.random(),1.5);pr[i]=r;pth[i]=rnd(0,TAU);pyv[i]=gauss()*.035*r;
-    pw[i]=.0165*Math.pow(r/1.8,-1.5)*rnd(.95,1.05);pb[i]=r<2.6?0:r<3.8?1:r<5.2?2:3;psz[i]=1.2+1.7*Math.pow(Math.random(),3);}})();
-  var BASE=[[255,244,215],[255,205,120],[255,150,60],[215,85,40]],COL=[],ALP=[.45,.75,1];
-  (function(){for(var b=0;b<4;b++)for(var k=0;k<3;k++){
-    var r=BASE[b][0],g=BASE[b][1],bl=BASE[b][2];
-    if(k===2){r+=(190-r)*.35;g+=(220-g)*.35;bl+=(255-bl)*.35;}
-    if(k===0){r+=(170-r)*.3;g+=(40-g)*.3;bl+=(20-bl)*.3;}
-    COL.push('rgba('+(r|0)+','+(g|0)+','+(bl|0)+','+ALP[k]+')');}})();
-  /* ---- polar jets ---- */
-  var JN=260,js=new Float32Array(JN),ja=new Float32Array(JN),jg=new Float32Array(JN),jv=new Float32Array(JN);
-  (function(){for(var i=0;i<JN;i++){js[i]=Math.random();ja[i]=rnd(0,TAU);jg[i]=i%2?1:-1;jv[i]=rnd(.003,.007);}})();
-  /* ---- stars + comets ---- */
-  var ST=[],comets=[];
-  function newStar(){return {x:Math.random()*W,y:Math.random()*H,z:rnd(.3,1),c:Math.random()<.25?1:0,b:Math.random()<.2?1:0};}
-  function mkBg(){
-    bgc=document.createElement('canvas');bgc.width=W;bgc.height=H;var g=bgc.getContext('2d');
-    var gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#02030a');gr.addColorStop(1,'#080b1f');g.fillStyle=gr;g.fillRect(0,0,W,H);
-    var m=Math.max(W,H);
-    g.globalCompositeOperation='lighter';
-    var b1=g.createRadialGradient(W*.15,H*.85,0,W*.15,H*.85,m*.5);b1.addColorStop(0,'rgba(90,50,170,.16)');b1.addColorStop(1,'rgba(90,50,170,0)');g.fillStyle=b1;g.fillRect(0,0,W,H);
-    var b2=g.createRadialGradient(W*.5,H*.1,0,W*.5,H*.1,m*.45);b2.addColorStop(0,'rgba(30,80,170,.12)');b2.addColorStop(1,'rgba(30,80,170,0)');g.fillStyle=b2;g.fillRect(0,0,W,H);
-    vig=document.createElement('canvas');vig.width=Math.max(2,W>>1);vig.height=Math.max(2,H>>1);
-    var v=vig.getContext('2d'),w=vig.width,h=vig.height,r=Math.sqrt(w*w+h*h)/2,vg=v.createRadialGradient(w/2,h/2,Math.min(w,h)*.3,w/2,h/2,r);
-    vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.75)');v.fillStyle=vg;v.fillRect(0,0,w,h);
+  function buildTable(tanMax){
+    var bc=1.5*Math.sqrt(3);THC=Math.asin(bc*Math.sqrt(1-1/R0)/R0);THMAX=Math.atan(tanMax);
+    thj=new Float32Array(NJ+1);psif=new Float32Array(NJ+1);U=new Float32Array((NJ+1)*NM);Wd=new Float32Array((NJ+1)*NM);
+    for(var j=0;j<=NJ;j++){var s=(j+.05)/(NJ+.05);thj[j]=THC+(THMAX-THC)*s*s*s;integrate(j);}
   }
+  /* ---- per-pixel lookup built once per resize ---- */
+  var lw,lh,NP,cxp,cyp,Fpx,low,lowCtx,img,buf,blm,blmCtx;
+  var STATE,CNT,LON,LATR,PK,TRB,DL,SK,par=0;
+  function layout(){
+    var sc=Math.sqrt(400000*scaleRes/(W*H));if(sc>1)sc=1;
+    lw=Math.max(80,Math.round(W*sc));lh=Math.max(80,Math.round(H*sc));NP=lw*lh;
+    if(W<720){cxp=lw*.5;cyp=lh*.3;Fpx=cxp/.3;}else{cxp=lw*.64;cyp=lh*.5;Fpx=cxp/.46;}
+    low=document.createElement('canvas');low.width=lw;low.height=lh;lowCtx=low.getContext('2d');img=lowCtx.createImageData(lw,lh);buf=new Uint32Array(img.data.buffer);
+    blm=document.createElement('canvas');blm.width=Math.max(8,lw>>2);blm.height=Math.max(8,lh>>2);blmCtx=blm.getContext('2d');
+  }
+  function bil(arr,j0,fj,c0,fc){var a=j0*NM+c0,b=a+NM;return (arr[a]*(1-fc)+arr[a+1]*fc)*(1-fj)+(arr[b]*(1-fc)+arr[b+1]*fc)*fj;}
+  function okU(j0,c0){var a=j0*NM+c0,b=a+NM,v;
+    v=U[a];if(v<.02||v>.8)return false;v=U[a+1];if(v<.02||v>.8)return false;v=U[b];if(v<.02||v>.8)return false;v=U[b+1];if(v<.02||v>.8)return false;return true;}
+  function buildLUT(){
+    STATE=new Uint8Array(NP);CNT=new Uint8Array(NP);LON=new Float32Array(NP);LATR=new Int32Array(NP);TRB=new Float32Array(NP);
+    PK=new Float32Array(NP*18);
+    var lnIn=Math.log(RIN),lnSpan=Math.log(ROUT)-lnIn,i,j;
+    for(j=0;j<lh;j++)for(i=0;i<lw;i++){
+      var p=j*lw+i,pp=(i+.5-cxp)/Fpx,qq=-(j+.5-cyp)/Fpx,tn=Math.sqrt(pp*pp+qq*qq),th=Math.atan(tn);
+      if(th<=thj[0]){STATE[p]=1;continue;}
+      var jf=Math.pow((th-THC)/(THMAX-THC),1/3)*(NJ+.05)-.05;
+      if(jf<0)jf=0;if(jf>NJ-1.001)jf=NJ-1.001;
+      var j0=Math.floor(jf),fj=jf-j0;
+      if(psif[j0]<0||psif[j0+1]<0||psif[j0]>=PSICAP||psif[j0+1]>=PSICAP){STATE[p]=1;continue;}
+      var chi=Math.atan2(qq,pp),sc=Math.sin(chi),cc=Math.cos(chi);
+      var e2x=cc*RX+sc*UX,e2y=cc*RY+sc*UY,e2z=cc*RZ+sc*UZ;
+      var pf=psif[j0]*(1-fj)+psif[j0+1]*fj;if(pf>10.5){STATE[p]=1;continue;}var fadeE=1-ss(6.5,10.5,pf),cf=Math.cos(pf),sf=Math.sin(pf);
+      var dx=cf*A0+sf*e2x,dy=cf*A1+sf*e2y,dz=cf*A2+sf*e2z;
+      var lon=Math.atan2(dz,dx);if(lon<0)lon+=TAU;LON[p]=lon;
+      var lat=Math.asin(dy>1?1:dy<-1?-1:dy);var row=Math.floor((.5-lat/PI)*SH);LATR[p]=(row<0?0:row>SH-1?SH-1:row)*SW;
+      var psic=Math.atan2(-A1,sc*UY);if(psic<0)psic+=PI;
+      var n=0;
+      for(var kk=0;kk<3;kk++){
+        var psik=psic+kk*PI;if(psik>=PSITAB-DPSI)break;
+        var col=psik/DPSI,c0=Math.floor(col),fc=col-c0;
+        if(!okU(j0,c0))continue;
+        var u=bil(U,j0,fj,c0,fc);if(u<1/ROUT||u>1/RIN)continue;
+        var w=bil(Wd,j0,fj,c0,fc),r=1/u,cp=Math.cos(psik),sp=Math.sin(psik);
+        var hx=cp*A0+sp*e2x,hz=cp*A2+sp*e2z,tx=-sp*A0+cp*e2x,tz=-sp*A2+cp*e2z;
+        var drdp=-w/(u*u),N=Math.sqrt(drdp*drdp+r*r),Tx=(drdp*hx+r*tx)/N,Tz=(drdp*hz+r*tz)/N;
+        var phi=Math.atan2(hz,hx),beta=Math.sqrt(.5/(r-1));
+        var bvx=-Math.sin(phi)*beta*ROT,bvz=Math.cos(phi)*beta*ROT;
+        var gD=Math.sqrt(1-beta*beta)/(1+bvx*Tx+bvz*Tz),g=gD*Math.sqrt(1-1/r);
+        var Tem=5200*Math.pow(RIN/r,.75),Tobs=g*Tem,ci=Math.round((Tobs-1000)/12000*255);if(ci<0)ci=0;if(ci>255)ci=255;
+        var k3=p*3+n,om=9*Math.sqrt(.5/(r*r*r))*INV2PI;
+        var o6=k3*6;PK[o6]=phi*INV2PI+1;PK[o6+1]=om;
+        var ri=Math.floor((Math.log(r)-lnIn)/lnSpan*(TR-1));PK[o6+2]=(ri<0?0:ri>TR-1?TR-1:ri)*TA;
+        PK[o6+3]=Math.pow(g,2.3)*Math.pow(RIN/r,1.5)*3.4;PK[o6+5]=ci;
+        PK[o6+4]=ss(RIN,RIN*1.12,r)*(1-ss(ROUT*.7,ROUT,r))*.92*fadeE;
+        n++;
+      }
+      CNT[p]=n;
+    }
+    var cnt=[0,0],qq=[0,0],p2;
+    for(p2=0;p2<NP;p2++)if(STATE[p2]===0&&CNT[p2]>0)cnt[((p2/lw)|0)&1]++;
+    DL=[new Int32Array(cnt[0]),new Int32Array(cnt[1])];SK=[new Float32Array(cnt[0]*3),new Float32Array(cnt[1]*3)];
+    for(p2=0;p2<NP;p2++){
+      if(STATE[p2]===1){buf[p2]=0xff000000;TRB[p2]=0;continue;}
+      var sf2=LON[p2]*INV2PI;sf2-=Math.floor(sf2);var ix2=LATR[p2]+((sf2*SW)|0);TRB[p2]=1;
+      if(CNT[p2]>0){var pr2=((p2/lw)|0)&1,qi=qq[pr2]++;DL[pr2][qi]=p2;SK[pr2][qi*3]=SKR[ix2];SK[pr2][qi*3+1]=SKG[ix2];SK[pr2][qi*3+2]=SKB[ix2];continue;}
+      var ri2=(SKR[ix2]*TMS)|0,gi2=(SKG[ix2]*TMS)|0,bi2=(SKB[ix2]*TMS)|0;
+      buf[p2]=0xff000000|(TM[bi2]<<16)|(TM[gi2]<<8)|TM[ri2];
+    }
+    shadeSet(0);shadeSet(1);
+  }
+  /* ---- stars, forward-mapped through the lens table ---- */
+  var NST=5000,SX=new Float32Array(NST*3),SB=new Float32Array(NST),SCOL=new Uint8Array(NST);
+  (function(){for(var i=0;i<NST;i++){var z=rnd(-1,1),a=rnd(0,TAU),r=Math.sqrt(1-z*z);SX[i*3]=r*Math.cos(a);SX[i*3+1]=z;SX[i*3+2]=r*Math.sin(a);SB[i]=.3+Math.pow(Math.random(),3)*.7;SCOL[i]=Math.random()<.25?1:0;}})();
+  var SL=['rgba(205,222,255,.28)','rgba(205,222,255,.55)','rgba(205,222,255,.8)','rgba(235,243,255,1)','rgba(255,222,185,.28)','rgba(255,222,185,.55)','rgba(255,222,185,.8)','rgba(255,240,214,1)'];
+  function drawStars(yaw){
+    var cy=Math.cos(yaw),sy=Math.sin(yaw),pa=[],i,n,v;for(i=0;i<8;i++)pa.push(new Path2D());
+    var kx=W/lw,ky=H/lh;
+    for(i=0;i<NST;i++){
+      var s0=SX[i*3],s1=SX[i*3+1],s2=SX[i*3+2],dx=s0*cy+s2*sy,dy=s1,dz=-s0*sy+s2*cy;
+      var ct=dx*A0+dy*A1+dz*A2;ct=ct>1?1:ct<-1?-1:ct;var Th=Math.acos(ct);
+      var chi=Math.atan2(dx*UX+dy*UY+dz*UZ,dx*RX+dy*RY+dz*RZ);
+      for(n=0;n<2;n++)for(v=0;v<2;v++){
+        var tp=v?TAU*(n+1)-Th:Th+TAU*n,ch=v?chi+PI:chi;
+        if(tp>8.6||tp>psif[0]||tp<psif[NJ])continue;
+        var lo=0,hi=NJ;while(hi-lo>1){var md=(lo+hi)>>1;if(psif[md]>=tp)lo=md;else hi=md;}
+        if(psif[lo]>=PSICAP-.001)continue;
+        var f=(psif[lo]-tp)/(psif[lo]-psif[hi]),thI=thj[lo]+f*(thj[hi]-thj[lo]),dth=Math.abs((thj[hi]-thj[lo])/(psif[hi]-psif[lo]));
+        var st=Math.abs(Math.sin(tp)),mu=st<.02?3:Math.sin(thI)/st*dth;if(mu<.25)mu=.25;if(mu>2.2)mu=2.2;
+        var tn=Math.tan(thI),sxp=cxp+tn*Math.cos(ch)*Fpx,syp=cyp-tn*Math.sin(ch)*Fpx;
+        var ix=sxp|0,iy=syp|0;if(ix<0||iy<0||ix>=lw||iy>=lh)continue;
+        var tr=TRB[iy*lw+ix];if(tr<.03)continue;
+        var a=SB[i]*mu*tr*(v||n?.55:1),lv=a>.8?3:a>.5?2:a>.25?1:a>.07?0:-1;if(lv<0)continue;
+        pa[SCOL[i]*4+lv].rect(sxp*kx,syp*ky,lv>2?2:1,lv>2?2:1);
+      }
+    }
+    for(i=0;i<8;i++){x.fillStyle=SL[i];x.fill(pa[i]);}
+  }
+  /* ---- per-frame disk shading ---- */
+  /* the moving disk is shaded in two interlaced halves (even rows, then odd rows), so each
+     frame costs half as much; the plasma moves slowly enough that this is invisible */
+  function shadeSet(pi){
+    var ts=t*.001,q,p,i,o6,f,fa,i0,fr_,rowo,tx,a,I,ci,tr,R,G,B,n,ri,gi,bi,L=DL[pi],K=SK[pi],nd=L.length;
+    for(q=0;q<nd;q++){
+      p=L[q];tr=1;R=0;G=0;B=0;n=CNT[p];
+      for(i=0;i<n;i++){
+        o6=(p*3+i)*6;
+        f=PK[o6]-ROT*PK[o6+1]*ts;f-=f|0;
+        fa=f*TA;i0=fa|0;fr_=fa-i0;rowo=PK[o6+2]|0;
+        tx=TEX[rowo+i0]*(1-fr_)+TEX[rowo+((i0+1)&TAM)]*fr_;
+        a=PK[o6+4]*(.22+.95*tx);if(a>.97)a=.97;
+        I=PK[o6+3]*(.3+1.25*tx)*a*tr;ci=PK[o6+5]|0;
+        R+=I*CR[ci];G+=I*CG[ci];B+=I*CB[ci];tr*=1-a;
+      }
+      TRB[p]=tr;
+      R+=tr*K[q*3];G+=tr*K[q*3+1];B+=tr*K[q*3+2];
+      ri=(R*TMS)|0;gi=(G*TMS)|0;bi=(B*TMS)|0;
+      buf[p]=0xff000000|(TM[bi>4095?4095:bi]<<16)|(TM[gi>4095?4095:gi]<<8)|TM[ri>4095?4095:ri];
+    }
+  }
+  function shade(){par^=1;shadeSet(par);lowCtx.putImageData(img,0,0);}
   function size(){
     D=Math.min(window.devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
     c.width=Math.round(W*D);c.height=Math.round(H*D);x.setTransform(D,0,0,D,0,0);
-    if(W<720){cx=W*.5;cy=H*.28;S=W*.085;}else{cx=W*.74;cy=H*.5;S=Math.min(W,H)*.1;}
-    ST=[];for(var i=0,n=Math.min(700,Math.round(W*H/2600));i<n;i++)ST.push(newStar());
-    mkBg();
+    layout();
+    var m=0,cs=[[0,0],[lw,0],[0,lh],[lw,lh]];
+    for(var k=0;k<4;k++){var dx=cs[k][0]-cxp,dy=cs[k][1]-cyp,d=Math.sqrt(dx*dx+dy*dy)/Fpx;if(d>m)m=d;}
+    buildTable(m*1.03);buildLUT();
   }
-  /* ---- simulation ---- */
-  function update(){
-    t+=STEP;step++;
-    mouse.x+=(mouse.tx-mouse.x)*.05;mouse.y+=(mouse.ty-mouse.y)*.05;
-    var phi=-(.1+mouse.y*.45)+.05*Math.sin(t*.0003),rl=(mouse.x-.5)*.35;
-    cT=Math.cos(phi);sT=Math.sin(phi);cR=Math.cos(rl);sR=Math.sin(rl);
-    var i;
-    for(i=0;i<DN;i++)pth[i]+=pw[i];
-    for(i=0;i<JN;i++){js[i]+=jv[i];if(js[i]>1){js[i]=0;ja[i]=rnd(0,TAU);}}
-    for(i=0;i<ST.length;i++){var s=ST[i];s.x-=.1*s.z;if(s.x<-5)s.x+=W+10;}
-    if(step%420===0&&comets.length<2)comets.push({r:rnd(8,9.5),th:rnd(0,TAU),y:rnd(-.4,.4),h:[]});
-    for(i=comets.length-1;i>=0;i--){
-      var cm=comets[i];
-      cm.r-=.01+.03/(cm.r*cm.r);cm.th+=.012+.18/(cm.r*cm.r+1);cm.y*=.998;
-      cm.h.push(cm.r*Math.cos(cm.th),cm.y,cm.r*Math.sin(cm.th));if(cm.h.length>126)cm.h.splice(0,3);
-      if(cm.r<.95){flare=1;comets.splice(i,1);}
-    }
-    flare*=.965;
-  }
-  function paths(n){var a=[];for(var i=0;i<n;i++)a.push(new Path2D());return a;}
   function render(){
-    var i,k,n;
-    x.globalCompositeOperation='source-over';x.globalAlpha=1;
-    x.drawImage(bgc,0,0);
-    /* lensed star field */
-    var sp=paths(4),spb=paths(4);
-    for(i=0;i<ST.length;i++){
-      var st=ST[i],X=(st.x-cx)/S,Y=-(st.y-cy)/S,bk=st.c*2+st.b,sz=st.b?2:1;
-      lens(X,Y);
-      sp[bk].rect(cx+ax*S,cy-ay*S,sz,sz);
-      if(mu2>.02)spb[bk].rect(cx+bx2*S,cy-by2*S,1,1);
-    }
-    x.globalCompositeOperation='lighter';
-    var SC=['rgba(205,222,255,.45)','rgba(205,222,255,1)','rgba(255,224,190,.45)','rgba(255,224,190,1)'];
-    for(k=0;k<4;k++){x.fillStyle=SC[k];x.fill(sp[k]);x.fillStyle=SC[k].replace(/[\d.]+\)$/,'.25)');x.fill(spb[k]);}
-    /* soft glow behind the disk */
-    var gl=x.createRadialGradient(cx,cy,S*.8,cx,cy,S*6.5);
-    gl.addColorStop(0,'rgba(255,170,70,'+(.2+.25*flare).toFixed(3)+')');gl.addColorStop(1,'rgba(255,120,40,0)');
-    x.fillStyle=gl;x.fillRect(cx-S*7,cy-S*7,S*14,S*14);
-    /* disk + jets: far side is lensed over/under the hole */
-    var bp=paths(12),fp=paths(12),jb=paths(2),jf=paths(2);
-    for(i=0;i<DN;i++){
-      var th=pth[i];
-      tf(pr[i]*Math.cos(th),pyv[i],pr[i]*Math.sin(th));
-      var d=-Math.cos(th)*cT,cls=d>.35?2:d<-.35?0:1,bu=pb[i]*3+cls,s0=psz[i];
-      if(oZ>0){
-        lens(oX,oY);var m1=Math.sqrt(mu1);if(m1>2.6)m1=2.6;var q=s0*m1;
-        bp[bu].rect(cx+ax*S,cy-ay*S,q,q);
-        if(mu2>.03){var q2=s0*Math.sqrt(mu2)*.9;if(q2>.7)bp[bu].rect(cx+bx2*S,cy-by2*S,q2,q2);}
-      }else fp[bu].rect(cx+oX*S,cy-oY*S,s0,s0);
-    }
-    for(i=0;i<JN;i++){
-      var s=js[i],ss=s*5.5,rj=.04+.1*ss,aj=ja[i]+ss*5;
-      tf(rj*Math.cos(aj),jg[i]*(.6+ss),rj*Math.sin(aj));
-      var jb2=s<.4?1:0,sj=1.6-s;
-      if(oZ>0){lens(oX,oY);jb[jb2].rect(cx+ax*S,cy-ay*S,sj,sj);}else jf[jb2].rect(cx+oX*S,cy-oY*S,sj,sj);
-    }
-    for(k=0;k<12;k++){x.fillStyle=COL[k];x.fill(bp[k]);}
-    x.fillStyle='rgba(140,190,255,.4)';x.fill(jb[0]);x.fillStyle='rgba(200,225,255,.9)';x.fill(jb[1]);
-    /* event horizon shadow, edge glow and photon ring */
+    var t0=performance.now();
+    shade();
+    x.globalCompositeOperation='source-over';x.globalAlpha=1;x.imageSmoothingEnabled=true;
+    if('imageSmoothingQuality' in x)x.imageSmoothingQuality='high';
+    x.drawImage(low,0,0,W,H);
+    blmCtx.imageSmoothingEnabled=true;blmCtx.drawImage(low,0,0,blm.width,blm.height);
+    x.globalCompositeOperation='lighter';x.globalAlpha=.4;x.drawImage(blm,0,0,W,H);x.globalAlpha=1;
     x.globalCompositeOperation='source-over';
-    x.fillStyle='#000';x.beginPath();x.arc(cx,cy,RH*S,0,TAU);x.fill();
-    x.globalCompositeOperation='lighter';
-    var eg=x.createRadialGradient(cx,cy,RH*S,cx,cy,S*1.9);
-    eg.addColorStop(0,'rgba(255,190,100,'+(.35+.3*flare).toFixed(3)+')');eg.addColorStop(1,'rgba(255,150,60,0)');
-    x.fillStyle=eg;x.beginPath();x.arc(cx,cy,S*1.9,0,TAU);x.fill();
-    x.strokeStyle='rgba(255,236,200,'+(.5+.4*flare).toFixed(3)+')';x.lineWidth=1.6;x.beginPath();x.arc(cx,cy,E*S*1.005,0,TAU);x.stroke();
-    x.strokeStyle='rgba(255,190,110,.12)';x.lineWidth=7;x.beginPath();x.arc(cx,cy,E*S*1.005,0,TAU);x.stroke();
-    /* near side of the disk and jet pass in front of the hole */
-    for(k=0;k<12;k++){x.fillStyle=COL[k];x.fill(fp[k]);}
-    x.fillStyle='rgba(140,190,255,.4)';x.fill(jf[0]);x.fillStyle='rgba(200,225,255,.9)';x.fill(jf[1]);
-    /* stars torn apart as they fall in */
-    x.lineCap='round';
-    for(i=0;i<comets.length;i++){
-      var cm=comets[i],L=cm.h.length/3,px0=0,py0=0,has=false;
-      for(k=0;k<L;k++){
-        tf(cm.h[k*3],cm.h[k*3+1],cm.h[k*3+2]);var X2,Y2;
-        if(oZ>0){lens(oX,oY);X2=cx+ax*S;Y2=cy-ay*S;}else{X2=cx+oX*S;Y2=cy-oY*S;}
-        if(has){var f=k/L;x.strokeStyle='rgba(190,215,255,'+(f*.9).toFixed(3)+')';x.lineWidth=.8+3.2*f;x.beginPath();x.moveTo(px0,py0);x.lineTo(X2,Y2);x.stroke();}
-        px0=X2;py0=Y2;has=true;
-      }
-      var hg=x.createRadialGradient(px0,py0,0,px0,py0,14);hg.addColorStop(0,'rgba(235,245,255,.9)');hg.addColorStop(1,'rgba(150,190,255,0)');
-      x.fillStyle=hg;x.fillRect(px0-14,py0-14,28,28);
-    }
-    x.globalCompositeOperation='source-over';
-    x.drawImage(vig,0,0,W,H);
-    x.fillStyle='rgba(200,198,215,.6)';x.font='12px "Segoe UI",system-ui,sans-serif';
-    x.fillText(W<520?'Black hole \u00b7 gravitational lensing':'Black hole \u00b7 stylised 3D model with gravitational lensing \u00b7 move your mouse to tilt the view',16,H-14);
+    drawStars((mouse.x-.5)*.5+t*.00004);
+    x.fillStyle='rgba(205,203,220,.6)';x.font='12px "Segoe UI",system-ui,sans-serif';
+    x.fillText(W<520?'Black hole \u00b7 ray-traced lensing':'Black hole \u00b7 ray-traced gravitational lensing, Doppler beaming and redshift \u00b7 move the mouse to turn the sky',16,H-14);
+    rtSum+=performance.now()-t0;rtN++;
+    if(rtN>=90){var avg=rtSum/rtN;rtSum=0;rtN=0;if(avg>13&&adapts<3&&scaleRes>.25){adapts++;scaleRes*=.75;size();}}
   }
+  function update(){t+=STEP;mouse.x+=(mouse.tx-mouse.x)*.05;mouse.y+=(mouse.ty-mouse.y)*.05;}
   function frame(now){
     requestAnimationFrame(frame);
     var dt=now-last;last=now;if(paused){fpsT=now;frames=0;return;}if(dt>250)dt=250;
@@ -234,9 +305,9 @@ body.peek main{opacity:0;pointer-events:none}
     if(n){render();frames++;}
     if(now-fpsT>=500){fpsEl.textContent=Math.round(frames*1000/(now-fpsT))+' FPS';frames=0;fpsT=now;}
   }
-  window.addEventListener('resize',function(){size();if(paused)render();});
-  window.addEventListener('pointermove',function(e){mouse.tx=e.clientX/W;mouse.ty=e.clientY/H;mouse.on=true;});
-  document.documentElement.addEventListener('pointerleave',function(){mouse.tx=mouse.ty=.5;mouse.on=false;});
+  var rzT=0;window.addEventListener('resize',function(){clearTimeout(rzT);rzT=setTimeout(function(){size();if(paused)render();},200);});
+  window.addEventListener('pointermove',function(e){mouse.tx=e.clientX/W;mouse.ty=e.clientY/H;});
+  document.documentElement.addEventListener('pointerleave',function(){mouse.tx=mouse.ty=.5;});
   document.getElementById('peek').addEventListener('click',function(){
     var on=document.body.classList.toggle('peek');this.textContent=on?'Show panel':'Hide panel';
   });
